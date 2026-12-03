@@ -4,8 +4,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../links/page_link_registry.dart';
 import '../../../webcross/ui/about/about_page.dart';
-import '../../../webcross/ui/browser/browser_search_page.dart';
 import '../../account/account_page.dart';
 import '../../engine/engine_screen.dart';
 import '../../engine_settings/engine_settings_hub.dart';
@@ -78,7 +78,7 @@ Widget settingsPage(SettingsPageId id, {String? sessionId}) => switch (id) {
   SettingsPageId.subagent => const SubagentSettingsPage(),
   SettingsPageId.agentLoop => const AgentLoopSettingsPage(),
   SettingsPageId.shell => const ShellSettingsPage(),
-  SettingsPageId.webSearch => const WebCrossBrowserSearchPage(),
+  SettingsPageId.webSearch => buildRegisteredPage('web-search') ?? const SizedBox.shrink(),
   SettingsPageId.media => const MediaSettingsPage(),
   SettingsPageId.pluginInventory => const PluginInventoryPage(),
   SettingsPageId.plugins => const PluginsScreen(),

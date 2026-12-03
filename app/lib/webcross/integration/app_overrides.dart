@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 
+import '../../links/page_link_registry.dart';
 import '../../performance/performance_state.dart';
 import '../../runtime/runtime_state.dart' show localRuntimeProvider;
 import '../../state/appearance_state.dart' show defaultThemePaletteProvider;
@@ -12,8 +13,13 @@ import '../../state/ui_mode_state.dart';
 import '../session/host_link.dart';
 import '../session/workflow_mentions.dart';
 import '../theme/palette.dart';
+import '../ui/browser/browser_search_page.dart';
 import 'guide.dart';
 import 'unavailable_local_runtime.dart';
+
+void registerWebCrossPageLinks() {
+  registerPageLink('web-search', () => const WebCrossBrowserSearchPage());
+}
 
 List<Override> webCrossAppOverrides() => [
   defaultThemePaletteProvider.overrideWithValue(webCrossDefaultPalette),

@@ -36,6 +36,7 @@ Future<void> _startApp() async {
   registerFontLicenses();
   // dshgo://open/tavern: the page lives in ui/, which links/ does not import.
   registerPageLink(tavernPageLink, () => const TavernHomePage());
+  registerWebCrossPageLinks();
   // The effects' shaders load now, so the first wave or metal word is not a plain fallback.
   unawaited(DistortionWave.precache());
   unawaited(MetalShader.load());

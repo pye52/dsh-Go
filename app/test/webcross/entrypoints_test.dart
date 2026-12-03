@@ -1,3 +1,4 @@
+import 'package:dsh_app/links/page_links.dart' show pageForId, pageLinkId;
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -27,15 +28,17 @@ void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
+    registerWebCrossPageLinks();
   });
 
   for (final host in const [HostRef.local, HostRef.ssh('ssh'), HostRef.relay('relay'), HostRef.webrtc('paired')]) {
     testWidgets('${host.kind.name} 从联网搜索打开浏览器说明和网页操控', (tester) async {
       await tester.pumpWidget(
         goldenApp(
-          home: settingsPageForLink('web-search')!,
+          home: pageForId(pageLinkId(Uri.parse('dshgo://open/web-search'))!, null)!,
           brightness: Brightness.light,
           overrides: [
+            ...webCrossAppOverrides(),
             activeHostProvider.overrideWith(() => FixedActiveHost(host)),
             webCrossAccountProvider.overrideWith(_SignedOut.new),
           ],
@@ -50,6 +53,23 @@ void main() {
       expect(tabs.selected, WebCrossDestination.browser);
     });
   }
+
+  testWidgets('设置入口通过注册表打开联网搜索说明', (tester) async {
+    await tester.pumpWidget(
+      goldenApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => openSpot(context, SettingsIndex.entry(SettingsPageId.webSearch)),
+            child: const Text('联网搜索入口'),
+          ),
+        ),
+        brightness: Brightness.light,
+      ),
+    );
+    await tester.tap(find.text('联网搜索入口'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('请用浏览器搜索'), findsOneWidget);
+  });
 
   for (final (destination, title) in [(WebCrossDestination.tasks, '任务'), (WebCrossDestination.browser, '网页操控')]) {
     testWidgets('从浮层侧栏进入$title 后延迟收起侧栏', (tester) async {

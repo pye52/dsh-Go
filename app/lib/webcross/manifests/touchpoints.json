@@ -182,10 +182,17 @@
       "path": "app/lib/links/page_links.dart",
       "scope": "navigation",
       "module": "local-runtime",
-      "reason": "按设置目录定位深链目标，并过滤本机账号、本机引擎及其所属设置项。",
+      "reason": "按设置目录和共享页面注册表定位深链目标，并过滤本机账号、本机引擎及其所属设置项。",
       "sources": [
         "app/lib/ui/settings/index/spots.dart"
       ]
+    },
+    {
+      "path": "app/lib/links/page_link_registry.dart",
+      "scope": "navigation",
+      "module": "settings",
+      "reason": "让设置入口和深链共用页面注册表，注册表独立于具体页面和导航解析。",
+      "sources": ["app/lib/webcross/integration/app_overrides.dart"]
     },
     {
       "path": "app/lib/state/quick_panel_state.dart",
@@ -481,10 +488,10 @@
       "path": "app/lib/ui/settings/index/settings_pages.dart",
       "scope": "ui",
       "module": "about",
-      "reason": "为设置索引接入 WebCross 关于页和浏览器搜索说明。",
+      "reason": "接入 WebCross 关于页，并通过共享页面注册表打开浏览器搜索说明，避免设置索引引用 Pocket 搜索页面。",
       "sources": [
         "app/lib/webcross/ui/about/about_page.dart",
-        "app/lib/webcross/ui/browser/browser_search_page.dart"
+        "app/lib/webcross/integration/app_overrides.dart"
       ]
     },
     {
