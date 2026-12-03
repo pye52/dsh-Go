@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../../l10n/l10n.dart';
+import '../../protocol/wire.dart';
 import '../../../ui/common/brief_notice.dart';
 import '../../../ui/common/empty_view.dart';
 import '../../../ui/common/list_page_row.dart';
@@ -62,8 +63,16 @@ class _BrowserPageState extends ConsumerState<_BrowserPage> {
         action: copy.webCrossFinishPause,
       );
       if (approved && mounted) await controller.respondToPause(pageId, pause.pauseId);
-    } catch (_) {
-      if (mounted) showBriefNotice(context, context.l10n.webCrossRequestFailed);
+    } catch (error) {
+      if (mounted) {
+        final copy = context.l10n;
+        final message = switch (error) {
+          RemoteError(code: 'desktop-locked') => copy.webCrossUnlockAndRetry,
+          RemoteError(code: 'desktop-busy') => copy.webCrossDesktopBusy,
+          _ => copy.webCrossRequestFailed,
+        };
+        showBriefNotice(context, message);
+      }
       await controller.refresh();
     } finally {
       if (mounted) setState(() => _checkingPause = false);
@@ -76,22 +85,27 @@ class _BrowserPageState extends ConsumerState<_BrowserPage> {
     final page = widget.page;
     final target = (computer: widget.computer, fleetId: page.fleetId, pageId: _pageId);
     final desktop = desktopControllerProvider(widget.computer);
-    final state = ref.watch(desktop);
+    final (online, locked, browser, attention, session) = ref.watch(
+      desktop.select((state) {
+        final snapshot = state.snapshot;
+        final item = snapshot?.attentions
+            .where((item) => item.page?.fleetId == target.fleetId && item.page?.pageId == target.pageId)
+            .firstOrNull;
+        return (
+          state.status == LinkStatus.online,
+          snapshot?.locked == true,
+          snapshot?.browsers.where((browser) => browser.fleetId == page.fleetId).firstOrNull,
+          item,
+          snapshot?.sessionAttentions.where((session) => session.id == item?.linkedSessionId).firstOrNull,
+        );
+      }),
+    );
     final controller = ref.read(desktop.notifier);
-    final online = state.status == LinkStatus.online;
-    final snapshot = state.snapshot;
-    final browser = snapshot?.browsers.where((browser) => browser.fleetId == page.fleetId).firstOrNull;
     final tabs = browser?.pages ?? const <BrowserTab>[];
     final index = tabs.indexWhere((tab) => tab.pageId == target.pageId);
     final tab = index < 0 ? null : tabs[index];
     final previousTab = index > 0 ? tabs[index - 1] : null;
     final nextTab = index >= 0 && index + 1 < tabs.length ? tabs[index + 1] : null;
-    final attention = snapshot?.attentions.where((item) {
-      final page = item.page;
-      return page?.fleetId == target.fleetId && page?.pageId == target.pageId;
-    }).firstOrNull;
-    final session = snapshot?.sessionAttentions.where((item) => item.id == attention?.linkedSessionId).firstOrNull;
-    final locked = snapshot?.locked == true;
     final historyProvider = browserTimelineProvider(target);
     final history = ref.watch(historyProvider);
     final preview = ModalRoute.isCurrentOf(context) == true ? ref.watch(liveBrowserPreviewProvider(target)) : null;
@@ -153,9 +167,7 @@ class _BrowserPageState extends ConsumerState<_BrowserPage> {
                     icon: AppIcons.paused,
                     title: copy.webCrossFinishPause,
                     subtitle: attention.reason,
-                    onTap: online && !locked && !_checkingPause
-                        ? () => _finishPause(controller, target.pageId, pauseId)
-                        : null,
+                    onTap: online && !_checkingPause ? () => _finishPause(controller, target.pageId, pauseId) : null,
                   ),
                   if (session != null)
                     WebCrossChatLink(computer: widget.computer, sessionId: session.sessionId, showUnavailable: true),

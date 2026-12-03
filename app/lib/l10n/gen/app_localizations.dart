@@ -52950,6 +52950,18 @@ abstract class L10n {
   /// **'电脑已锁定'**
   String get webCrossLocked;
 
+  /// No description provided for @webCrossUnlockAndRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'请解锁桌面后重试'**
+  String get webCrossUnlockAndRetry;
+
+  /// No description provided for @webCrossDesktopBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'桌面端正忙，请重试。'**
+  String get webCrossDesktopBusy;
+
   /// No description provided for @webCrossVerifyFailed.
   ///
   /// In zh, this message translates to:

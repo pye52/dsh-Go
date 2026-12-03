@@ -28984,6 +28984,12 @@ class L10nZh extends L10n {
   String get webCrossLocked => '电脑已锁定';
 
   @override
+  String get webCrossUnlockAndRetry => '请解锁桌面后重试';
+
+  @override
+  String get webCrossDesktopBusy => '桌面端正忙，请重试。';
+
+  @override
   String get webCrossVerifyFailed => '无法验证电脑，请重新配对';
 
   @override

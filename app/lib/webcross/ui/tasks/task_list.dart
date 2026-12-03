@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../account/account_models.dart';
 import '../../desktop/browser_models.dart';
-import '../../desktop/desktop_snapshot.dart';
 import '../../desktop/task_models.dart';
+import '../../state/desktop_controller.dart';
 import '../../../ui/common/empty_view.dart';
 import '../../../ui/common/list_page_row.dart';
 import '../../../ui/common/segmented_pill.dart';
@@ -16,11 +17,10 @@ import 'task_status.dart';
 
 enum TaskFilter { all, attention, running, done }
 
-class TaskList extends StatelessWidget {
+class TaskList extends ConsumerWidget {
   const TaskList({
     super.key,
     required this.computer,
-    required this.snapshot,
     required this.filter,
     required this.onFilter,
     required this.onOpenTask,
@@ -28,24 +28,42 @@ class TaskList extends StatelessWidget {
   });
 
   final Computer computer;
-  final DesktopSnapshot snapshot;
   final TaskFilter filter;
   final ValueChanged<TaskFilter> onFilter;
   final ValueChanged<String> onOpenTask;
   final ValueChanged<PageTarget> onOpenPage;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final copy = context.l10n;
-    final visible = switch (filter) {
-      TaskFilter.all => snapshot.tasks,
-      TaskFilter.attention => const <TaskSummary>[],
-      TaskFilter.running => snapshot.tasks.where((task) => task.status.active).toList(),
-      TaskFilter.done => snapshot.tasks.where((task) => !task.status.active).toList(),
-    };
+    final desktop = desktopControllerProvider(computer);
+    final visible = ref
+        .watch(
+          desktop.select(
+            (state) => PocketVisibleIds([
+              for (final task in state.snapshot?.tasks ?? const <TaskSummary>[])
+                if (switch (filter) {
+                  TaskFilter.all => true,
+                  TaskFilter.attention => false,
+                  TaskFilter.running => task.status.active,
+                  TaskFilter.done => !task.status.active,
+                })
+                  task.id,
+            ]),
+          ),
+        )
+        .values;
     final pending = filter == TaskFilter.all || filter == TaskFilter.attention;
-    final hasPending = pending && (snapshot.attentions.isNotEmpty || snapshot.sessionAttentions.isNotEmpty);
-    final linked = {for (final item in snapshot.attentions) ?item.linkedSessionId};
+    final (attentions, sessionAttentions) = ref.watch(
+      desktop.select(
+        (state) => (
+          pending ? state.snapshot?.attentions ?? const [] : const [],
+          pending ? state.snapshot?.sessionAttentions ?? const [] : const [],
+        ),
+      ),
+    );
+    final hasPending = attentions.isNotEmpty || sessionAttentions.isNotEmpty;
+    final linked = {for (final item in attentions) ?item.linkedSessionId};
     return Column(
       children: [
         Padding(
@@ -67,7 +85,7 @@ class TaskList extends StatelessWidget {
             title: copy.webCrossAttention,
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
-              for (final attention in snapshot.attentions)
+              for (final attention in attentions)
                 ListPageRow(
                   key: ValueKey(attention.attentionId),
                   icon: AppIcons.paused,
@@ -75,7 +93,7 @@ class TaskList extends StatelessWidget {
                   subtitle: attention.reason,
                   onTap: attention.page == null ? null : () => onOpenPage(attention.page!),
                 ),
-              for (final attention in snapshot.sessionAttentions)
+              for (final attention in sessionAttentions)
                 if (!linked.contains(attention.id))
                   WebCrossChatLink(
                     computer: computer,
@@ -88,14 +106,22 @@ class TaskList extends StatelessWidget {
         if (visible.isNotEmpty)
           ListPageCard(
             children: [
-              for (final task in visible)
-                ListPageRow(
-                  key: ValueKey(task.id),
-                  icon: AppIcons.todo,
-                  title: task.title,
-                  subtitle: task.objective ?? shortTime(context, task.updatedAt),
-                  trailing: _TaskStatusChip(task.status),
-                  onTap: () => onOpenTask(task.id),
+              for (final id in visible)
+                Consumer(
+                  key: ValueKey(id),
+                  builder: (context, ref, _) {
+                    final task = ref.watch(
+                      desktop.select((state) => state.snapshot?.tasks.where((task) => task.id == id).firstOrNull),
+                    );
+                    if (task == null) return const SizedBox.shrink();
+                    return ListPageRow(
+                      icon: AppIcons.todo,
+                      title: task.title,
+                      subtitle: task.objective ?? shortTime(context, task.updatedAt),
+                      trailing: _TaskStatusChip(task.status),
+                      onTap: () => onOpenTask(id),
+                    );
+                  },
                 ),
             ],
           )

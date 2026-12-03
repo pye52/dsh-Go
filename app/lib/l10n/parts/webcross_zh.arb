@@ -66,6 +66,8 @@
   "webCrossConnecting": "连接中",
   "webCrossOffline": "电脑未连接",
   "webCrossLocked": "电脑已锁定",
+  "webCrossUnlockAndRetry": "请解锁桌面后重试",
+  "webCrossDesktopBusy": "桌面端正忙，请重试。",
   "webCrossVerifyFailed": "无法验证电脑，请重新配对",
   "webCrossLinkUnavailable": "无法连接电脑，请检查网络和桌面端状态",
   "webCrossOpenChat": "打开对话",

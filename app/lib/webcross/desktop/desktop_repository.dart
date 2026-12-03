@@ -33,7 +33,11 @@ class DesktopRepository {
     );
   }
 
-  Future<DesktopSnapshot> snapshot() async => DesktopSnapshot.fromJson(await link.call('state.open'));
+  Future<DesktopSnapshot> snapshot({Set<String>? sections, DesktopSnapshot? previous}) async =>
+      DesktopSnapshot.fromJson(
+        await link.call('state.open', sections == null ? const {} : {'sections': sections.toList(growable: false)}),
+        previous: previous,
+      );
 
   Future<TaskTimeline> taskTimeline(String taskId, {String? cursor, String? locale}) async {
     return TaskTimeline.fromJson(

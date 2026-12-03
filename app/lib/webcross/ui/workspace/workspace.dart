@@ -79,8 +79,19 @@ class _WorkspaceState extends ConsumerState<_Workspace> {
     final account = ref.watch(webCrossAccountProvider);
     final computer = account.selected;
     final controller = computer == null || !_checkedBindings ? null : desktopControllerProvider(computer);
-    final desktop = controller == null ? null : ref.watch(controller);
-    final stateLabel = switch ((desktop?.status, desktop?.snapshot?.locked)) {
+    final desktop = controller == null
+        ? null
+        : ref.watch(
+            controller.select(
+              (state) => (
+                status: state.status,
+                locked: state.snapshot?.locked,
+                hasSnapshot: state.snapshot != null,
+                failure: state.failure,
+              ),
+            ),
+          );
+    final stateLabel = switch ((desktop?.status, desktop?.locked)) {
       (LinkStatus.online, true) => copy.webCrossLocked,
       (LinkStatus.online, _) => copy.webCrossConnected,
       (LinkStatus.connecting || LinkStatus.retrying, _) => copy.webCrossConnecting,
@@ -138,14 +149,17 @@ class _WorkspaceState extends ConsumerState<_Workspace> {
           ComputerList(account: account, onRefresh: _refreshBindings)
         else if (desktop != null) ...[
           if (desktop.status != LinkStatus.online)
-            _ConnectionStatus(desktop: desktop, onConnect: () => ref.read(controller!.notifier).connect())
-          else if (desktop.snapshot?.locked == true)
+            _ConnectionStatus(
+              status: desktop.status,
+              failure: desktop.failure,
+              onConnect: () => ref.read(controller!.notifier).connect(),
+            )
+          else if (desktop.locked == true)
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: Text(copy.webCrossLocked)),
-          if (desktop.snapshot case final snapshot?)
+          if (desktop.hasSnapshot)
             switch (destination) {
               WebCrossDestination.tasks => TaskList(
                 computer: computer,
-                snapshot: snapshot,
                 filter: _taskFilter,
                 onFilter: (filter) => setState(() => _taskFilter = filter),
                 onOpenTask: (id) => openTaskPage(
@@ -158,8 +172,6 @@ class _WorkspaceState extends ConsumerState<_Workspace> {
               ),
               WebCrossDestination.browser => BrowserList(
                 computer: computer,
-                desktop: desktop,
-                snapshot: snapshot,
                 search: _browserSearch,
                 filter: _browserFilter,
                 onFilter: (filter) => setState(() => _browserFilter = filter),
@@ -182,20 +194,21 @@ class _Loading extends StatelessWidget {
 }
 
 class _ConnectionStatus extends StatelessWidget {
-  const _ConnectionStatus({required this.desktop, required this.onConnect});
+  const _ConnectionStatus({required this.status, required this.failure, required this.onConnect});
 
-  final DesktopState desktop;
+  final LinkStatus status;
+  final DesktopLinkFailure? failure;
   final VoidCallback onConnect;
 
   @override
   Widget build(BuildContext context) {
-    if (desktop.failure == null && desktop.status == LinkStatus.connecting) return const _Loading();
+    if (failure == null && status == LinkStatus.connecting) return const _Loading();
     final copy = context.l10n;
-    final retrying = desktop.status == LinkStatus.retrying;
+    final retrying = status == LinkStatus.retrying;
     return EmptyView(
       compact: true,
       icon: AppIcons.disconnected,
-      title: switch (desktop.failure) {
+      title: switch (failure) {
         DesktopLinkFailure.verification => copy.webCrossVerifyFailed,
         DesktopLinkFailure.offline || DesktopLinkFailure.userDisconnected || null => copy.webCrossOffline,
         _ => copy.webCrossLinkUnavailable,

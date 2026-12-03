@@ -12,17 +12,32 @@ class DesktopSnapshot {
     required this.browsers,
     required this.attentions,
     required this.sessionAttentions,
+    this.taskRevision = 0,
+    this.browserRevision = 0,
   });
 
-  factory DesktopSnapshot.fromJson(Json json) => DesktopSnapshot(
+  factory DesktopSnapshot.fromJson(Json json, {DesktopSnapshot? previous}) => DesktopSnapshot(
     locked: field<bool>(json, 'locked'),
-    hasHarness: field<bool>(json, 'hasHarness'),
-    assistantReady: field<bool?>(json, 'assistantReady') ?? false,
-    assistantEndpoints: (field<List<Object?>?>(json, 'assistantEndpoints') ?? const []).cast<String>().toSet(),
-    tasks: rows(json, 'tasks', TaskSummary.fromJson),
-    browsers: rows(json, 'browsers', BrowserInstance.fromJson),
-    attentions: rows(json, 'attentions', Attention.fromJson),
-    sessionAttentions: rows(json, 'sessionAttentions', SessionAttention.fromJson),
+    taskRevision: _revision(json, 'tasks') ?? previous?.taskRevision ?? 0,
+    browserRevision: _revision(json, 'browsers') ?? previous?.browserRevision ?? 0,
+    hasHarness: previous == null || json.containsKey('hasHarness')
+        ? field<bool>(json, 'hasHarness')
+        : previous.hasHarness,
+    assistantReady: field<bool?>(json, 'assistantReady') ?? previous?.assistantReady ?? false,
+    assistantEndpoints:
+        field<List<Object?>?>(json, 'assistantEndpoints')?.cast<String>().toSet() ??
+        previous?.assistantEndpoints ??
+        const {},
+    tasks: previous == null || json.containsKey('tasks') ? rows(json, 'tasks', TaskSummary.fromJson) : previous.tasks,
+    browsers: previous == null || json.containsKey('browsers')
+        ? rows(json, 'browsers', BrowserInstance.fromJson)
+        : previous.browsers,
+    attentions: previous == null || json.containsKey('attentions')
+        ? rows(json, 'attentions', Attention.fromJson)
+        : previous.attentions,
+    sessionAttentions: previous == null || json.containsKey('sessionAttentions')
+        ? rows(json, 'sessionAttentions', SessionAttention.fromJson)
+        : previous.sessionAttentions,
   );
 
   final bool locked;
@@ -34,13 +49,29 @@ class DesktopSnapshot {
   final List<Attention> attentions;
   final List<SessionAttention> sessionAttentions;
 
-  DesktopSnapshot copyWith({required bool locked}) => DesktopSnapshot(
-    locked: locked,
+  final int taskRevision;
+  final int browserRevision;
+
+  static int? _revision(Json json, String key) {
+    final revisions = json['revisions'];
+    return revisions == null ? null : field<int?>(object(revisions), key);
+  }
+
+  DesktopSnapshot copyWith({
+    bool? locked,
+    List<TaskSummary>? tasks,
+    List<BrowserInstance>? browsers,
+    int? taskRevision,
+    int? browserRevision,
+  }) => DesktopSnapshot(
+    locked: locked ?? this.locked,
     hasHarness: hasHarness,
     assistantReady: assistantReady,
     assistantEndpoints: assistantEndpoints,
-    tasks: tasks,
-    browsers: browsers,
+    tasks: tasks ?? this.tasks,
+    browsers: browsers ?? this.browsers,
+    taskRevision: taskRevision ?? this.taskRevision,
+    browserRevision: browserRevision ?? this.browserRevision,
     attentions: attentions,
     sessionAttentions: sessionAttentions,
   );

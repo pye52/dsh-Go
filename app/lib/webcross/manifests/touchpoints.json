@@ -119,42 +119,42 @@
       "path": "app/lib/l10n/app_en.arb",
       "scope": "l10n",
       "module": "localization",
-      "reason": "通过现有脚本纳入 WebCross 英文文案，包括账号注销警告、身份验证和操作结果。",
+      "reason": "通过现有脚本纳入 WebCross 英文文案，包括账号注销文案及桌面锁屏和繁忙反馈。",
       "sources": ["app/lib/l10n/parts/webcross_en.arb"]
     },
     {
       "path": "app/lib/l10n/app_zh.arb",
       "scope": "l10n",
       "module": "localization",
-      "reason": "通过现有脚本纳入 WebCross 中文文案，包括账号注销警告、身份验证和操作结果。",
+      "reason": "通过现有脚本纳入 WebCross 中文文案，包括账号注销文案及桌面锁屏和繁忙反馈。",
       "sources": ["app/lib/l10n/parts/webcross_zh.arb"]
     },
     {
       "path": "app/lib/l10n/gen/app_localizations.dart",
       "scope": "l10n",
       "module": "localization",
-      "reason": "生成 WebCross 文案访问接口，包括账号注销的警告、验证和操作结果。",
+      "reason": "生成 WebCross 文案访问接口，包括账号注销、桌面锁屏和繁忙反馈。",
       "sources": ["app/lib/l10n/parts/webcross_en.arb", "app/lib/l10n/parts/webcross_zh.arb"]
     },
     {
       "path": "app/lib/l10n/gen/app_localizations_en.dart",
       "scope": "l10n",
       "module": "localization",
-      "reason": "通过 Flutter 本地化生成器提供 WebCross 英文文案及账号注销提示。",
+      "reason": "通过 Flutter 本地化生成器提供 WebCross 英文文案及账号注销、桌面锁屏和繁忙提示。",
       "sources": ["app/lib/l10n/parts/webcross_en.arb"]
     },
     {
       "path": "app/lib/l10n/gen/app_localizations_zh.dart",
       "scope": "l10n",
       "module": "localization",
-      "reason": "通过 Flutter 本地化生成器提供 WebCross 中文文案及账号注销提示。",
+      "reason": "通过 Flutter 本地化生成器提供 WebCross 中文文案及账号注销、桌面锁屏和繁忙提示。",
       "sources": ["app/lib/l10n/parts/webcross_zh.arb"]
     },
     {
       "path": "app/lib/main.dart",
       "scope": "app",
       "module": "local-runtime",
-      "reason": "在应用入口注入 WebCross 的运行时和导航配置，并跳过本机运行目录探测。",
+      "reason": "在应用入口注入 WebCross 运行时配置、注册浏览器搜索页面，并跳过本机运行目录探测。",
       "sources": ["app/lib/webcross/integration/app_overrides.dart"]
     },
     {

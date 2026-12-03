@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desktop/browser_models.dart';
+import '../../desktop/desktop_link.dart';
 import '../desktop_controller.dart';
 
 final browserTimelineProvider = AsyncNotifierProvider.autoDispose
@@ -21,10 +24,37 @@ class BrowserTimelineController extends AsyncNotifier<BrowserTimeline> {
     final desktop = desktopControllerProvider(target.computer);
     ref.watch(desktop.select((value) => value.status));
     _loadedOlder = false;
-    ref.listen(desktop.select((value) => value.syncedAt), (_, _) {
-      if (!_paging && !_loadedOlder && !state.isLoading) ref.invalidateSelf();
+    final repository = ref.read(desktop.notifier).repository;
+    Timer? refresh;
+    final subscription = repository.link.events.listen((event) {
+      if (event is! DesktopStateChanged || event.timelinePageId != target.pageId) return;
+      refresh ??= Timer(const Duration(milliseconds: 250), () async {
+        refresh = null;
+        if (_paging || state.isLoading || !ref.mounted) return;
+        if (!_loadedOlder) {
+          ref.invalidateSelf();
+          return;
+        }
+        final current = state.value;
+        if (current == null) return;
+        try {
+          final recent = await repository.browserTimeline(target.fleetId, target.pageId);
+          if (!ref.mounted || !identical(current, state.value)) return;
+          final ids = recent.actions.map((item) => item.executionId).toSet();
+          state = AsyncData(BrowserTimeline(
+            actions: [...recent.actions, ...current.actions.where((item) => ids.add(item.executionId))],
+            nextCursor: current.nextCursor,
+          ));
+        } on Exception {
+          // Keep the loaded history available when an automatic refresh fails.
+        }
+      });
     });
-    return ref.read(desktop.notifier).repository.browserTimeline(target.fleetId, target.pageId);
+    ref.onDispose(() {
+      refresh?.cancel();
+      unawaited(subscription.cancel());
+    });
+    return repository.browserTimeline(target.fleetId, target.pageId);
   }
 
   Future<void> loadOlder() async {

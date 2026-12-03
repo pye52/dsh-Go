@@ -7,6 +7,9 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../account/account_models.dart';
 import '../protocol/wire.dart';
+import 'browser_models.dart';
+import 'desktop_item_change.dart';
+import 'task_models.dart';
 
 enum DesktopLinkFailure implements Exception {
   signaling,
@@ -24,9 +27,19 @@ sealed class DesktopLinkEvent {
 }
 
 final class DesktopStateChanged extends DesktopLinkEvent {
-  const DesktopStateChanged({required this.locked});
+  const DesktopStateChanged({
+    required this.locked,
+    this.sections = const {},
+    this.timelinePageId,
+    this.tasks,
+    this.browsers,
+  });
 
   final bool locked;
+  final Set<String> sections;
+  final String? timelinePageId;
+  final DesktopItemChange<TaskSummary>? tasks;
+  final DesktopItemChange<BrowserInstance>? browsers;
 }
 
 final class DesktopDisconnected extends DesktopLinkEvent {
@@ -56,6 +69,7 @@ class DesktopLink {
 
   final Computer computer;
   Timer? _iceGrace;
+  Timer? _signalWatchdog;
   bool _verifiedPeer = false;
   bool _ready = false;
   final Uri origin;
@@ -66,7 +80,7 @@ class DesktopLink {
   final _previewFrames = StreamController<Uint8List>.broadcast();
   final _requests = <String, Completer<Json>>{};
   final _connected = Completer<void>();
-  final _connectionId = newWireId();
+  String? _connectionId;
   final _earlyCandidates = <RTCIceCandidate>[];
   Future<void> _outbound = Future.value();
   BytesBuilder? _incomingChunks;
@@ -129,17 +143,36 @@ class DesktopLink {
       await _socket?.close();
       throw DesktopLinkFailure.signaling;
     }
-    _signalSubscription = _socket!
-        .asyncMap((message) => _onSignal(decode(message as String)))
-        .listen(
-          (_) {},
-          onError: (Object error, StackTrace _) =>
-              _end(error is DesktopLinkFailure ? error : DesktopLinkFailure.signaling),
-          onDone: () {
-            final code = _socket?.closeCode;
-            _end(code == 4001 || code == 4003 ? DesktopLinkFailure.authentication : DesktopLinkFailure.signaling);
-          },
-        );
+    final socket = _socket!;
+    _watchSignal();
+    var queued = Future<void>.value();
+    void fail(Object error) =>
+        _end(error is DesktopLinkFailure ? error : DesktopLinkFailure.signaling);
+    _signalSubscription = socket.listen(
+      (message) {
+        try {
+          final frame = decode(message as String);
+          _watchSignal();
+          if (frame['type'] == 'heartbeat.ping') {
+            final sequence = field<int>(frame, 'sequence');
+            socket.add(jsonEncode({'type': 'heartbeat.pong', 'sequence': sequence}));
+            return;
+          }
+          queued = queued.then((_) => _onSignal(frame)).catchError(fail);
+        } catch (error) {
+          fail(error);
+        }
+      },
+      onError: fail,
+      onDone: () {
+        final code = _socket?.closeCode;
+        _end(switch (code) {
+          4003 => DesktopLinkFailure.revoked,
+          4001 => DesktopLinkFailure.authentication,
+          _ => DesktopLinkFailure.signaling,
+        });
+      },
+    );
     await _connected.future.timeout(
       const Duration(seconds: 20),
       onTimeout: () => throw _verifiedPeer ? DesktopLinkFailure.direct : DesktopLinkFailure.signaling,
@@ -153,8 +186,18 @@ class DesktopLink {
         for (final server in objects(frame, 'iceServers'))
           for (final url in field<List<Object?>>(server, 'urls'))
             if (url is String && RegExp(r'^stuns?:', caseSensitive: false).hasMatch(url))
-              {'urls': [url]},
+              {
+                'urls': [url],
+              },
       ];
+      _signal('connect');
+      return;
+    }
+
+    if (frame['bindingId'] != computer.id) return;
+    if (frame['type'] == 'connect.accepted') {
+      if (_connectionId != null) return;
+      _connectionId = string(frame, 'connectionId');
       final peer = await createPeerConnection({'iceServers': _iceServers});
       if (_closed) {
         await peer.close();
@@ -173,16 +216,17 @@ class DesktopLink {
           });
         }
       };
-      _signal('connect');
       return;
     }
 
-    if (frame['bindingId'] != computer.id) return;
+    final connectionId = _connectionId;
+    final frameId = frame['connectionId'];
+    if (frameId != null && frameId != connectionId) return;
     if (frame['type'] == 'offline' || frame['type'] == 'revoked') {
       _end(frame['type'] == 'offline' ? DesktopLinkFailure.offline : DesktopLinkFailure.revoked);
       return;
     }
-    if (frame['connectionId'] != _connectionId) return;
+    if (connectionId == null || frameId != connectionId) return;
     final peer = _peer;
     if (peer == null) {
       throw const FormatException('Signaling peer is not ready');
@@ -193,7 +237,7 @@ class DesktopLink {
         if (!await verify(computer.key, string(frame, 'proof'), [
           'pocket-sdp-v1',
           computer.id,
-          _connectionId,
+          connectionId,
           'offer',
           sdp,
         ])) {
@@ -211,7 +255,7 @@ class DesktopLink {
         final local = (await peer.getLocalDescription())!.sdp!;
         _signal('answer', {
           'sdp': local,
-          'proof': await sign(['pocket-sdp-v1', computer.id, _connectionId, 'answer', local]),
+          'proof': await sign(['pocket-sdp-v1', computer.id, connectionId, 'answer', local]),
         });
       case 'ice':
         final candidate = RTCIceCandidate(
@@ -227,6 +271,13 @@ class DesktopLink {
       case 'close':
         _end(DesktopLinkFailure.offline);
     }
+  }
+
+  void _watchSignal() {
+    if (_closed) return;
+    _signalWatchdog?.cancel();
+    // Allow the maximum idle interval, response deadline and network slack.
+    _signalWatchdog = Timer(const Duration(seconds: 45), () => _end(DesktopLinkFailure.signaling));
   }
 
   void _onIceConnectionState(RTCIceConnectionState state) {
@@ -277,7 +328,20 @@ class DesktopLink {
             _events.add(const DesktopDshClosed());
           } else if (frame['method'] == 'state.changed') {
             final value = object(frame['value']);
-            _events.add(DesktopStateChanged(locked: value['locked'] as bool));
+            final changes = value['changes'] == null ? const <String, Object?>{} : object(value['changes']);
+            _events.add(
+              DesktopStateChanged(
+                locked: field<bool>(value, 'locked'),
+                sections: field<List<Object?>?>(value, 'sections')?.cast<String>().toSet() ?? const {},
+                timelinePageId: field<String?>(value, 'timelinePageId'),
+                tasks: changes['tasks'] == null
+                    ? null
+                    : DesktopItemChange.fromJson(object(changes['tasks']), TaskSummary.fromJson),
+                browsers: changes['browsers'] == null
+                    ? null
+                    : DesktopItemChange.fromJson(object(changes['browsers']), BrowserInstance.fromJson),
+              ),
+            );
           }
           return;
         }
@@ -310,7 +374,8 @@ class DesktopLink {
     }
     final id = newWireId();
     final args = input['args'];
-    final compaction = method == 'dsh.call' &&
+    final compaction =
+        method == 'dsh.call' &&
         input['endpoint'] == 'commands/execute' &&
         args is Json &&
         args['line'] is String &&
@@ -321,10 +386,7 @@ class DesktopLink {
     final send = _outbound.then((_) => _sendRequest({'id': id, 'method': method, 'input': input}));
     _outbound = send.then<void>((_) {}, onError: (Object _, StackTrace _) => _end(DesktopLinkFailure.direct));
     try {
-      final outcomes = await Future.wait<Object?>([
-        result.future.timeout(timeout),
-        send,
-      ], eagerError: true);
+      final outcomes = await Future.wait<Object?>([result.future.timeout(timeout), send], eagerError: true);
       return outcomes.first as Json;
     } finally {
       _requests.remove(id);
@@ -389,7 +451,14 @@ class DesktopLink {
   void _signal(String type, [Json body = const {}]) {
     final socket = _socket;
     if (_closed || socket == null || socket.readyState != WebSocket.open) return;
-    socket.add(jsonEncode({'type': type, 'bindingId': computer.id, 'connectionId': _connectionId, ...body}));
+    final connectionId = _connectionId;
+    if (type != 'connect' && connectionId == null) return;
+    socket.add(jsonEncode({
+      'type': type,
+      'bindingId': computer.id,
+      if (type != 'connect') 'connectionId': connectionId,
+      ...body,
+    }));
   }
 
   void _end(DesktopLinkFailure reason) {
@@ -404,18 +473,19 @@ class DesktopLink {
     _signal('close');
     _closed = true;
     _iceGrace?.cancel();
+    _signalWatchdog?.cancel();
     if (!_connected.isCompleted) _connected.complete();
     for (final request in _requests.values) {
       request.completeError(const RemoteError('desktop-disconnected'));
     }
     _requests.clear();
     await _signalSubscription?.cancel();
-    await _socket?.close();
     await _rpc?.close();
     await _previewChannel?.close();
     await _peer?.close();
     await _peer?.dispose();
     await _events.close();
     await _previewFrames.close();
+    await _socket?.close();
   }
 }

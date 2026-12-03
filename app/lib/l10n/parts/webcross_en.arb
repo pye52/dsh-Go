@@ -52,6 +52,8 @@
   "webCrossConnecting": "Connecting",
   "webCrossOffline": "Computer disconnected",
   "webCrossLocked": "Computer locked",
+  "webCrossUnlockAndRetry": "Unlock the computer and try again",
+  "webCrossDesktopBusy": "The computer is busy. Try again.",
   "webCrossVerifyFailed": "Could not verify the computer. Pair it again",
   "webCrossLinkUnavailable": "Could not connect. Check the network and WebCross on your computer",
   "webCrossOpenChat": "Open chat",

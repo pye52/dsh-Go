@@ -30582,6 +30582,12 @@ class L10nEn extends L10n {
   String get webCrossLocked => 'Computer locked';
 
   @override
+  String get webCrossUnlockAndRetry => 'Unlock the computer and try again';
+
+  @override
+  String get webCrossDesktopBusy => 'The computer is busy. Try again.';
+
+  @override
   String get webCrossVerifyFailed => 'Could not verify the computer. Pair it again';
 
   @override

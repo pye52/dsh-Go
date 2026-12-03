@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dsh_app/webcross/account/account_models.dart';
 import 'package:dsh_app/webcross/desktop/desktop_link.dart';
@@ -30,6 +32,63 @@ class _RecordingLink extends DesktopLink {
 }
 
 void main() {
+  test('requests approval without a connection ID and responds to signaling heartbeats', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final socketFuture = server.first.then((request) {
+      expect(request.uri.queryParameters['device'], 'phone');
+      expect(request.headers.value(HttpHeaders.authorizationHeader), 'Bearer test-token');
+      return WebSocketTransformer.upgrade(request);
+    });
+    final link = DesktopLink(
+      computer: const Computer(id: 'fixture', name: 'Test desktop', platform: 'macos', key: ''),
+      origin: Uri.parse('http://127.0.0.1:${server.port}'),
+      authorize: () async => 'Bearer test-token',
+      sign: (_) async => '',
+      verify: (_, _, _) async => true,
+    );
+    addTearDown(link.close);
+    final opened = expectLater(link.open(), throwsA(DesktopLinkFailure.offline));
+    final socket = await socketFuture;
+    final replies = StreamIterator(socket.cast<String>().map(decode));
+    addTearDown(replies.cancel);
+
+    socket.add(jsonEncode({'type': 'ready', 'iceServers': []}));
+    expect(await replies.moveNext(), isTrue);
+    expect(replies.current, {'type': 'connect', 'bindingId': 'fixture'});
+    socket.add(jsonEncode({'type': 'heartbeat.ping', 'sequence': 4}));
+    expect(await replies.moveNext(), isTrue);
+    expect(replies.current, {'type': 'heartbeat.pong', 'sequence': 4});
+    socket.add(jsonEncode({'type': 'offline', 'bindingId': 'fixture'}));
+
+    await opened;
+  });
+
+  test('任务局部刷新保留浏览器、暂停和会话状态', () async {
+    final link = _RecordingLink({
+      'state.open': (input) {
+        if (input.containsKey('sections')) return {'locked': false, 'tasks': <Object>[]};
+        return {
+          'locked': false,
+          'hasHarness': true,
+          'tasks': <Object>[],
+          'browsers': [
+            {'fleetId': 'browser', 'name': 'Browser', 'state': 'online', 'pages': <Object>[]},
+          ],
+          'attentions': <Object>[],
+          'sessionAttentions': <Object>[],
+        };
+      },
+    });
+    final repository = DesktopRepository(link);
+    final first = await repository.snapshot();
+    final updated = await repository.snapshot(sections: {'tasks'}, previous: first);
+    expect(updated.browsers, same(first.browsers));
+    expect(updated.attentions, same(first.attentions));
+    expect(updated.hasHarness, isTrue);
+    expect(link.requests.last, ['state.open', {'sections': ['tasks']}]);
+  });
+
   test('任务和子步骤分页使用同一桌面快照', () async {
     final link = _RecordingLink({
       'tasks.detail': (input) => {

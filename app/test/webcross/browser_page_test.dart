@@ -25,6 +25,17 @@ const _previous = '上一个标签页';
 const _next = '下一个标签页';
 
 void main() {
+  testWidgets('电脑锁屏时仍提交人工确认并展示桌面拒绝原因', (tester) async {
+    final link = await _openPage(tester, ['first'], lockedPause: true);
+    await tester.tap(find.text('确认已处理'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确认已处理').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(link.requests, contains(('attention.respond', 'first')));
+    expect(find.text('请解锁桌面后重试'), findsOneWidget);
+  });
+
   testWidgets('操作记录统一显示执行时间，单标签隐藏切换控件', (tester) async {
     await _openPage(tester, ['first']);
 
@@ -258,6 +269,7 @@ Future<_Link> _openPage(
   WidgetTester tester,
   List<String> ids, {
   bool live = false,
+  bool lockedPause = false,
   bool reduceMotion = false,
   ThemeData? theme,
 }) async {
@@ -270,7 +282,7 @@ Future<_Link> _openPage(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        desktopControllerProvider(_computer).overrideWith(() => _Desktop(repository, ids)),
+        desktopControllerProvider(_computer).overrideWith(() => _Desktop(repository, ids, lockedPause)),
         liveBrowserPreviewProvider.overrideWith((ref, target) {
           final preview = _Preview(repository, target, link.previews, live: live);
           link.previewInstances[target.pageId] = preview;
@@ -304,20 +316,23 @@ Future<_Link> _openPage(
 }
 
 class _Desktop extends DesktopController {
-  _Desktop(this.repository, this.ids) : super(_computer);
+  _Desktop(this.repository, this.ids, this.lockedPause) : super(_computer);
 
   @override
   final DesktopRepository repository;
   final List<String> ids;
+  final bool lockedPause;
 
   @override
   DesktopState build() => DesktopState(
     status: LinkStatus.online,
     snapshot: DesktopSnapshot(
-      locked: false,
+      locked: lockedPause,
       hasHarness: true,
       tasks: const [],
-      attentions: const [],
+      attentions: lockedPause
+          ? [Attention('active', null, '测试暂停', PageTarget('browser', ids.first, pauseId: 'pause'))]
+          : const [],
       sessionAttentions: const [],
       browsers: [
         BrowserInstance(
@@ -349,6 +364,8 @@ class _Link extends DesktopLink {
   Future<Json> call(String method, [Json input = const {}]) async {
     final page = input['pageId'];
     requests.add((method, page));
+    if (method == 'attention.inspect') return {'pause': {'pauseId': 'pause', 'reason': '测试暂停'}};
+    if (method == 'attention.respond') throw const RemoteError('desktop-locked');
     expect(method, 'browser.timeline');
     expect(input['fleetId'], 'browser');
     final createdAt = DateTime(2026, 12, 1, 13, 25).millisecondsSinceEpoch;

@@ -3,7 +3,11 @@ import 'package:dsh_app/ui/theme/app_icons.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_app/webcross/account/account_models.dart';
 import 'package:dsh_app/webcross/desktop/browser_models.dart';
+import 'package:dsh_app/webcross/desktop/desktop_link.dart';
+import 'package:dsh_app/webcross/desktop/desktop_repository.dart';
 import 'package:dsh_app/webcross/desktop/desktop_snapshot.dart';
+import 'package:dsh_app/webcross/protocol/wire.dart';
+import 'package:dsh_app/webcross/state/browser/browser_preview_controller.dart';
 import 'package:dsh_app/webcross/state/desktop_controller.dart';
 import 'package:dsh_app/webcross/ui/browser/browser_list.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +15,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('更新一个浏览器时，其他浏览器卡片无需重建', (tester) async {
+    final controller = await _showBrowserList(tester);
+    final existing = find.text('资料浏览器');
+    final unchanged = tester.widget<Text>(existing);
+    controller.renameFirstBrowser();
+    await tester.pump();
+    expect(find.text('已重命名'), findsOneWidget);
+    expect(tester.widget<Text>(existing), same(unchanged));
+  });
+
   testWidgets('可用卡片独立展开和收起，并提供对应的读屏状态', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(375, 812);
@@ -186,11 +200,15 @@ Future<_Desktop> _showBrowserList(
   bool disableAnimations = true,
 }) async {
   final controller = _Desktop();
+  addTearDown(controller.repository.link.close);
   final search = TextEditingController();
   addTearDown(search.dispose);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [desktopControllerProvider(_computer).overrideWith(() => controller)],
+      overrides: [
+        desktopControllerProvider(_computer).overrideWith(() => controller),
+        liveBrowserPreviewProvider.overrideWith((ref, target) => null),
+      ],
       child: MaterialApp(
         locale: const Locale('zh'),
         localizationsDelegates: L10n.localizationsDelegates,
@@ -201,22 +219,10 @@ Future<_Desktop> _showBrowserList(
               .copyWith(textScaler: TextScaler.linear(textScale), disableAnimations: disableAnimations),
           child: child!,
         ),
-        home: Consumer(
-          builder: (context, ref, _) {
-            final desktop = ref.watch(desktopControllerProvider(_computer));
-            return Scaffold(
-              body: SingleChildScrollView(
-                child: BrowserList(
-                  computer: _computer,
-                  desktop: desktop.copyWith(status: LinkStatus.online),
-                  snapshot: _snapshot,
-                  search: search,
-                  filter: BrowserFilter.all,
-                  onFilter: (_) {},
-                ),
-              ),
-            );
-          },
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: BrowserList(computer: _computer, search: search, filter: BrowserFilter.all, onFilter: (_) {}),
+          ),
         ),
       ),
     ),
@@ -228,15 +234,54 @@ Future<_Desktop> _showBrowserList(
 class _Desktop extends DesktopController {
   _Desktop() : super(_computer);
 
+  void renameFirstBrowser() {
+    final snapshot = state.snapshot!;
+    final (first, others) = (snapshot.browsers.first, snapshot.browsers.skip(1));
+    state = state.copyWith(
+      snapshot: snapshot.copyWith(
+        browsers: [
+          BrowserInstance(
+            fleetId: first.fleetId,
+            name: '已重命名',
+            state: first.state,
+            pages: first.pages,
+            canClose: first.canClose,
+          ),
+          ...others,
+        ],
+      ),
+    );
+  }
+
+  @override
+  final repository = DesktopRepository(_Link());
+
   String? opened;
   String? closed;
 
   @override
-  DesktopState build() => DesktopState(status: LinkStatus.disconnected, snapshot: _snapshot);
+  DesktopState build() => DesktopState(status: LinkStatus.online, snapshot: _snapshot);
 
   @override
   Future<void> openBrowser(String fleetId) async => opened = fleetId;
 
   @override
   Future<void> closeBrowser(String fleetId) async => closed = fleetId;
+}
+
+class _Link extends DesktopLink {
+  _Link()
+    : super(
+        computer: _computer,
+        origin: Uri.https('example.org'),
+        authorize: () async => '',
+        sign: (_) async => '',
+        verify: (_, _, _) async => true,
+      );
+
+  @override
+  Future<Json> call(String method, [Json input = const {}]) async {
+    expect(method, 'browser.timeline');
+    return {'actions': <Object>[]};
+  }
 }
