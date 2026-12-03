@@ -19,9 +19,7 @@ class WebCrossAccountRepository {
     required this.language,
     required this._storage,
     required this._client,
-    String? storageNamespace,
-  }) : signalOrigin = signalOrigin ?? origin,
-       _storageNamespace = storageNamespace ?? origin.authority;
+  }) : signalOrigin = signalOrigin ?? origin;
 
   final Uri origin;
   final Uri signalOrigin;
@@ -29,7 +27,6 @@ class WebCrossAccountRepository {
   final String Function() language;
   final AppSecureStorage _storage;
   final http.Client _client;
-  final String _storageNamespace;
   final _ed25519 = Ed25519();
   late final String _installation;
   late final SimpleKeyPair _keys;
@@ -40,7 +37,7 @@ class WebCrossAccountRepository {
   Future<void>? _refreshing;
   String? accountId;
 
-  String _key(String name) => 'webcross.$_storageNamespace.$name';
+  String _key(String name) => 'webcross.$name';
   String _accountKey(String name) => _key('account.$accountId.$name');
 
   bool get signedIn => _refreshToken != null;

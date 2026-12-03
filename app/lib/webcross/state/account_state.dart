@@ -19,13 +19,13 @@ final webCrossAvailableProvider = Provider<bool>((ref) {
 });
 
 final webCrossAccountRepositoryProvider = Provider<WebCrossAccountRepository>((ref) {
-  final config = WebCrossAppConfig.fromEnvironment();
+  final config = ref.watch(webCrossAppConfigProvider);
+  if (config == null) throw const WebCrossConfigException('Account configuration is unavailable');
   final client = http.Client();
   ref.onDispose(client.close);
   return WebCrossAccountRepository(
     origin: config.accountOrigin,
     signalOrigin: config.signalOrigin,
-    storageNamespace: config.environment == WebCrossEnvironment.dev ? 'dev.${config.accountOrigin.origin}' : null,
     os: ref.watch(operatingSystemProvider),
     language: () => appL10n.localeName.startsWith('zh') ? 'zh' : 'en',
     storage: const AppSecureStorage(),

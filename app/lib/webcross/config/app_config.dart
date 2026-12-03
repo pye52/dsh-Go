@@ -1,5 +1,15 @@
 import 'dart:io' show InternetAddress;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final webCrossAppConfigProvider = Provider<WebCrossAppConfig?>((ref) {
+  try {
+    return WebCrossAppConfig.fromEnvironment();
+  } on WebCrossConfigException {
+    return null;
+  }
+});
+
 enum WebCrossEnvironment { dev, prod }
 
 final class WebCrossConfigException extends FormatException {

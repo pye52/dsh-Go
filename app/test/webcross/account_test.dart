@@ -19,7 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../shell/golden_harness.dart';
 
 const _binding = '550e8400-e29b-41d4-a716-446655440000';
-const _account = 'webcross.account.webcross.ai.account.account-for-tests.';
+const _account = 'webcross.account.account-for-tests.';
 final _pairOrigin = Uri.parse('https://account.webcross.ai');
 const _prefix = '/api/v1/pocket';
 
@@ -160,7 +160,7 @@ void main() {
   });
 
   testWidgets('注销需要两次确认，失败可重试，成功后清除当前账号的本地连接信息', (tester) async {
-    const refreshKey = 'webcross.account.webcross.ai.refresh';
+    const refreshKey = 'webcross.refresh';
     const storage = AppSecureStorage(FlutterSecureStorage());
     FlutterSecureStorage.setMockInitialValues({
       'dsh.account': 'separate',

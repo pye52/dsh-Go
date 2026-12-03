@@ -54,12 +54,7 @@ void main() {
 
   test('reports configuration errors through the account state', () async {
     final container = ProviderContainer(
-      overrides: [
-        webCrossAccountRepositoryProvider.overrideWith((_) {
-          WebCrossAppConfig.parse(environment: 'dev', debug: true);
-          throw StateError('Missing development configuration was accepted');
-        }),
-      ],
+      overrides: [webCrossAppConfigProvider.overrideWithValue(null)],
     );
     addTearDown(container.dispose);
     await container.read(webCrossAccountProvider.notifier).initialize();
