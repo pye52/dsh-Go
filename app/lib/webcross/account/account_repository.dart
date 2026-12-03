@@ -14,14 +14,17 @@ const _pocket = '/api/v1/pocket';
 class WebCrossAccountRepository {
   WebCrossAccountRepository({
     required this.origin,
+    Uri? signalOrigin,
     required this.os,
     required this.language,
     required this._storage,
     required this._client,
     String? storageNamespace,
-  }) : _storageNamespace = storageNamespace ?? origin.authority;
+  }) : signalOrigin = signalOrigin ?? origin,
+       _storageNamespace = storageNamespace ?? origin.authority;
 
   final Uri origin;
+  final Uri signalOrigin;
   final String os;
   final String Function() language;
   final AppSecureStorage _storage;

@@ -35,12 +35,12 @@ class Computer {
 class PairInvite {
   const PairInvite._(this.id, this.desktopKey, this.secret);
 
-  factory PairInvite.parse(String raw) {
+  factory PairInvite.parse(String raw, Uri accountOrigin) {
     if (raw.length > 2048) throw const FormatException('无效的 WebCross 配对链接');
     final uri = Uri.parse(raw.trim());
     if (uri.scheme != 'https' ||
-        uri.host != 'account.webcross.ai' ||
-        uri.port != 443 ||
+        !uri.hasAuthority ||
+        uri.origin != accountOrigin.origin ||
         uri.path != '/pocket/pair' ||
         uri.hasQuery ||
         uri.userInfo.isNotEmpty ||

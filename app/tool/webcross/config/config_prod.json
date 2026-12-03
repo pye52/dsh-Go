@@ -1,4 +1,5 @@
 {
   "environment": "prod",
-  "WEBCROSS_ACCOUNT_URL": "https://webcrossai.cn"
+  "WEBCROSS_ACCOUNT_URL": "https://account.webcrossai.cn",
+  "WEBCROSS_ACCOUNT_DIRECT_URL": "https://direct-account.webcrossai.cn"
 }

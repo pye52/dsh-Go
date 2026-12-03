@@ -16,6 +16,8 @@
 
 ## 构建入口
 
+生产账号和信令入口从 `config_prod.json` 注入。全球区构建使用自己的 `WEBCROSS_ACCOUNT_URL`，单入口部署省略 `WEBCROSS_ACCOUNT_DIRECT_URL`。
+
 直接打开 `.webcross-build/project/app` 时，生成的 **dev** 和 **prod** 是 Flutter 配置，从已有副本直接启动。请先结束该窗口的调试会话，再从源码窗口重新生成副本。
 
 开发启动前会探测本机局域网 IPv4，访问 `/api/v1/health`，并更新源码的 `app/tool/webcross/config/config_dev.json`。临时工程通过符号链接使用同一份配置。请先启动本地账号服务，默认端口为 `9310`。多网卡或非默认端口可设置 `WEBCROSS_DEV_LAN_IP` 或 `WEBCROSS_DEV_ACCOUNT_PORT`。健康检查失败时会保留原配置并停止启动。

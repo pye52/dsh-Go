@@ -3,6 +3,7 @@ import 'package:dsh_app/state/android_features.dart';
 import 'package:dsh_app/state/star_prompt.dart';
 import 'package:dsh_app/state/update_state.dart';
 import 'package:dsh_app/update/version.dart';
+import 'package:dsh_app/webcross/config/app_config.dart';
 import 'package:dsh_app/webcross/ui/about/about_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -69,7 +70,7 @@ void main() {
     });
   }
 
-  testWidgets('四个外部链接打开各自的地址，开源许可留在应用内', (tester) async {
+  testWidgets('外部链接打开各自的地址，开源许可留在应用内', (tester) async {
     usePhoneSurface(tester);
     final opened = <Uri>[];
     await tester.pumpWidget(
@@ -87,7 +88,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    for (final title in ['官方网站', '项目仓库', 'DSH Go 源码', '原作者', '开源许可']) {
+    final website = const String.fromEnvironment('WEBCROSS_ACCOUNT_URL').isEmpty
+        ? null
+        : WebCrossAppConfig.fromEnvironment().websiteUrl;
+    if (website == null) expect(find.text('官方网站'), findsNothing);
+
+    for (final title in [if (website != null) '官方网站', '项目仓库', 'DSH Go 源码', '原作者', '开源许可']) {
       final row = find.text(title);
       await tester.scrollUntilVisible(row, 150);
       await tester.tap(row);
@@ -95,7 +101,7 @@ void main() {
     }
 
     expect(opened.map((url) => url.toString()), [
-      'https://webcrossai.cn',
+      if (website != null) website.toString(),
       'https://github.com/Aitheris/webcross-pocket',
       'https://github.com/ccch1mneyyy/dsh-go',
       'https://github.com/ccch1mneyyy',

@@ -7,27 +7,50 @@ final class WebCrossConfigException extends FormatException {
 }
 
 final class WebCrossAppConfig {
-  const WebCrossAppConfig._(this.environment, this.accountOrigin);
+  const WebCrossAppConfig._(this.environment, this.accountOrigin, this.signalOrigin);
 
-  static const productionAccountUrl = 'https://webcrossai.cn';
   static const repositoryUrl = 'https://github.com/Aitheris/webcross-pocket';
 
   factory WebCrossAppConfig.fromEnvironment() => WebCrossAppConfig.parse(
     environment: const String.fromEnvironment('environment', defaultValue: 'prod'),
-    accountUrl: const bool.hasEnvironment('WEBCROSS_ACCOUNT_URL')
-        ? const String.fromEnvironment('WEBCROSS_ACCOUNT_URL')
-        : null,
+    accountUrl: const String.fromEnvironment('WEBCROSS_ACCOUNT_URL'),
+    directUrl: const String.fromEnvironment('WEBCROSS_ACCOUNT_DIRECT_URL'),
     debug: !const bool.fromEnvironment('dart.vm.product') && !const bool.fromEnvironment('dart.vm.profile'),
   );
 
-  factory WebCrossAppConfig.parse({required String environment, String? accountUrl, required bool debug}) {
+  factory WebCrossAppConfig.parse({
+    required String environment,
+    String? accountUrl,
+    String? directUrl,
+    required bool debug,
+  }) {
     final parsedEnvironment = switch (environment) {
       'dev' => WebCrossEnvironment.dev,
       'prod' => WebCrossEnvironment.prod,
       _ => throw const WebCrossConfigException('environment must be dev or prod'),
     };
-    final url = accountUrl ?? (parsedEnvironment == WebCrossEnvironment.prod ? productionAccountUrl : '');
-    final origin = Uri.tryParse(url);
+    final allowLocalHttp = debug && parsedEnvironment == WebCrossEnvironment.dev;
+    final accountOrigin = _parseOrigin(accountUrl ?? '', 'WEBCROSS_ACCOUNT_URL', allowLocalHttp);
+    final direct = directUrl?.trim();
+    final signalOrigin = direct == null || direct.isEmpty
+        ? accountOrigin
+        : _parseOrigin(direct, 'WEBCROSS_ACCOUNT_DIRECT_URL', allowLocalHttp);
+    return WebCrossAppConfig._(parsedEnvironment, accountOrigin, signalOrigin);
+  }
+
+  final WebCrossEnvironment environment;
+  final Uri accountOrigin;
+  final Uri signalOrigin;
+
+  Uri get websiteUrl {
+    const accountPrefix = 'account.';
+    final host = accountOrigin.host;
+    if (!host.startsWith(accountPrefix)) return accountOrigin;
+    return accountOrigin.replace(host: host.substring(accountPrefix.length));
+  }
+
+  static Uri _parseOrigin(String url, String name, bool allowLocalHttp) {
+    final origin = Uri.tryParse(url.trim());
     if (origin == null ||
         !origin.hasAuthority ||
         origin.host.isEmpty ||
@@ -35,18 +58,14 @@ final class WebCrossAppConfig {
         origin.hasQuery ||
         origin.hasFragment ||
         (origin.path.isNotEmpty && origin.path != '/')) {
-      throw const WebCrossConfigException('WEBCROSS_ACCOUNT_URL must be an origin');
+      throw WebCrossConfigException('$name must be an origin');
     }
-    final localHttp =
-        debug && parsedEnvironment == WebCrossEnvironment.dev && origin.scheme == 'http' && _isLocalHost(origin.host);
+    final localHttp = allowLocalHttp && origin.scheme == 'http' && _isLocalHost(origin.host);
     if (origin.scheme != 'https' && !localHttp) {
-      throw const WebCrossConfigException('WEBCROSS_ACCOUNT_URL must use HTTPS outside local development');
+      throw WebCrossConfigException('$name must use HTTPS outside local development');
     }
-    return WebCrossAppConfig._(parsedEnvironment, Uri.parse(origin.origin));
+    return Uri.parse(origin.origin);
   }
-
-  final WebCrossEnvironment environment;
-  final Uri accountOrigin;
 }
 
 bool _isLocalHost(String host) {

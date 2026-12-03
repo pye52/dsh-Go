@@ -18,7 +18,15 @@ import '../../config/app_config.dart';
 const _productName = 'WebCross Pocket';
 final _upstream = Uri.https('github.com', '/ccch1mneyyy/dsh-go');
 final _author = Uri.parse(AppInfo.authorGithubUrl);
-final _website = Uri.parse(WebCrossAppConfig.productionAccountUrl);
+final _website = _configuredWebsite();
+
+Uri? _configuredWebsite() {
+  try {
+    return WebCrossAppConfig.fromEnvironment().websiteUrl;
+  } on WebCrossConfigException {
+    return null;
+  }
+}
 
 class WebCrossAboutPage extends ConsumerWidget {
   const WebCrossAboutPage({super.key});
@@ -29,6 +37,7 @@ class WebCrossAboutPage extends ConsumerWidget {
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
     final version = installedVersionLabel(ref);
+    final website = _website;
     final secondaryStyle = theme.textTheme.bodyMedium!.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return AppPage.list(
       title: copy.webCrossAboutTitle,
@@ -59,7 +68,8 @@ class WebCrossAboutPage extends ConsumerWidget {
         ),
         SettingsSection(
           children: [
-            _externalLink(context, ref, copy.webCrossAboutWebsite, _website, subtitle: _website.host),
+            if (website != null)
+              _externalLink(context, ref, copy.webCrossAboutWebsite, website, subtitle: website.host),
             _externalLink(
               context,
               ref,

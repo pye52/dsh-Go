@@ -20,6 +20,7 @@ import '../shell/golden_harness.dart';
 
 const _binding = '550e8400-e29b-41d4-a716-446655440000';
 const _account = 'webcross.account.webcross.ai.account.account-for-tests.';
+final _pairOrigin = Uri.parse('https://account.webcross.ai');
 const _prefix = '/api/v1/pocket';
 
 String _qr(String desktopKey, String secret) =>
@@ -40,10 +41,14 @@ void main() {
     final key = encodeKey(List.filled(32, 2));
     final secret = encodeKey(List.filled(32, 3));
     final code = _qr(key, secret);
-    expect(PairInvite.parse(' $code ').id, _binding);
-    expect(() => PairInvite.parse(code.replaceFirst('account.webcross.ai', 'example.org')), throwsFormatException);
-    expect(() => PairInvite.parse(code.replaceFirst('/pocket/pair', '/pair')), throwsFormatException);
-    expect(() => PairInvite.parse(_qr('invalid', secret)), throwsFormatException);
+    expect(PairInvite.parse(' $code ', _pairOrigin).id, _binding);
+    final cnOrigin = Uri.parse('https://account.webcrossai.cn');
+    final cnCode = code.replaceFirst(_pairOrigin.origin, cnOrigin.origin);
+    expect(PairInvite.parse(cnCode, cnOrigin).id, _binding);
+    expect(() => PairInvite.parse(cnCode, _pairOrigin), throwsFormatException);
+    expect(() => PairInvite.parse(code.replaceFirst('account.webcross.ai', 'example.org'), _pairOrigin), throwsFormatException);
+    expect(() => PairInvite.parse(code.replaceFirst('/pocket/pair', '/pair'), _pairOrigin), throwsFormatException);
+    expect(() => PairInvite.parse(_qr('invalid', secret), _pairOrigin), throwsFormatException);
   });
 
   test('账号与桌面签名验证贯通，只有通过验证的绑定会恢复', () async {
@@ -123,7 +128,7 @@ void main() {
     await repo.initialize();
     await repo.login('person@example.org', 'test-password');
     expect(installation, matches(r'^[0-9a-f-]{36}$'));
-    final receipt = await repo.claim(PairInvite.parse(_qr(desktopKey, secret)));
+    final receipt = await repo.claim(PairInvite.parse(_qr(desktopKey, secret), _pairOrigin));
     expect(receipt.id, _binding);
     expect(await repo.computers(), isEmpty);
     expect(await storage.read(key: '${_account}binding.$_binding'), isNull);

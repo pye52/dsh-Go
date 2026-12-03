@@ -41,7 +41,8 @@ class _WebCrossPairPageState extends ConsumerState<_WebCrossPairPage> {
     if (_claiming || _claim != null) return;
     final PairInvite invite;
     try {
-      invite = PairInvite.parse(text);
+      final origin = ref.read(webCrossAccountRepositoryProvider).origin;
+      invite = PairInvite.parse(text, origin);
     } on FormatException {
       _retry('invalid-code');
       return;
